@@ -1,0 +1,24 @@
+name: Phat hanh
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tao file exe
+        shell: pwsh
+        run: ./build.ps1
+      - name: Phat hanh neu VERSION la so moi
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v' + (Get-Content VERSION).Trim()
+          $have = @(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if ($LASTEXITCODE) { exit 1 }
+          if ($have -contains $tag) { Write-Host "$tag da co, khong phat hanh lai"; exit 0 }
+          gh release create $tag MayInWiFi.exe --target $env:GITHUB_SHA --title $tag --generate-notes
