@@ -29,6 +29,8 @@ static class Win {
         public IntPtr Attributes;
         public string TargetAlias, UserName;
     }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct PRINTER_CONNECTION_INFO_1 { public int Flags; public string DriverName; }
     [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
     public static extern int WNetAddConnection2W(ref NETRESOURCE r, string pass, string user, int flags);
     [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
@@ -36,7 +38,7 @@ static class Win {
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool CredWriteW(ref CREDENTIAL c, int flags);
     [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
-    public static extern bool AddPrinterConnection2W(IntPtr hwnd, string name, int level, IntPtr info);
+    public static extern bool AddPrinterConnection2W(IntPtr hwnd, string name, int level, ref PRINTER_CONNECTION_INFO_1 info);
     [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool SetDefaultPrinterW(string name);
     [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -89,7 +91,8 @@ static class Work {
         Win.SaveLogin(host, login, key.Pass);
 
         say("Đang thêm máy in. Nếu Windows hỏi cài driver, bấm đồng ý…");
-        if (!Win.AddPrinterConnection2W(hwnd, printer, 0, IntPtr.Zero))
+        var info = new Win.PRINTER_CONNECTION_INFO_1();  // Flags 0: cho Windows hien hop thoai cai driver
+        if (!Win.AddPrinterConnection2W(hwnd, printer, 1, ref info))  // level bat buoc la 1
             throw new Problem(PrinterError(Marshal.GetLastWin32Error(), host));
 
         // Chi go may chu cu khi may chu moi da them duoc
@@ -181,13 +184,14 @@ class MainForm : Form {
     readonly CheckBox cDefault = new CheckBox(), cTest = new CheckBox();
     readonly Button go = new Button(), copy = new Button();
     readonly Label status = new Label();
+    readonly float zoom;
     int y = 20;
 
     MainForm(Page page) {
         this.page = page;
         SuspendLayout();
-        AutoScaleDimensions = new SizeF(96, 96);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleMode = AutoScaleMode.None;  // tu nhan ti le trong Put, de khong bi phong to 2 lan
+        using (var g = Graphics.FromHwnd(IntPtr.Zero)) zoom = g.DpiX / 96f;
         Font = new Font("Segoe UI", 10f);
         BackColor = Color.White;
         Text = "Máy in WiFi - Canon LBP2900 (v" + Updater.Current + ")";
@@ -197,7 +201,7 @@ class MainForm : Form {
         if (page == Page.Choose) BuildChoose();
         else if (page == Page.Host) BuildHost();
         else BuildClient();
-        ClientSize = new Size(440, y + 8);
+        ClientSize = new Size(Z(440), Z(y + 8));
         ResumeLayout(false);
     }
     public static MainForm Start(bool host) { return new MainForm(host ? Page.Host : Page.Choose); }
@@ -280,8 +284,9 @@ class MainForm : Form {
         b.BackColor = main ? Green : Color.White; b.ForeColor = main ? Color.White : Green;
         b.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
     }
+    int Z(int n) { return (int)Math.Round(n * zoom); }
     void Put(Control c, int h, int gap) {
-        c.SetBounds(24, y, 392, h);
+        c.SetBounds(Z(24), Z(y), Z(392), Z(h));
         Controls.Add(c);
         y += h + gap;
     }
